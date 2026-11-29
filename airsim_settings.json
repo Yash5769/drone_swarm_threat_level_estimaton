@@ -2,34 +2,42 @@
   "SettingsVersion": 1.2,
   "SimMode": "Multirotor",
   "PhysicsEngineName": "ExternalPhysicsEngine",
-  "ViewMode": "SpringArmChase",
-  "CameraDirector": {
-    "FollowDistance": -3,
-    "X": -45,
-    "Y": 0,
-    "Z": -30,
-    "Pitch": -25,
-    "Roll": 0,
-    "Yaw": 0
+  "ViewMode": "Fpv",
+  "CameraDefaults": {
+    "CaptureSettings": [
+      {
+        "ImageType": 0,
+        "Width": 1280,
+        "Height": 720,
+        "FOV_Degrees": 90
+      }
+    ]
   },
   "Vehicles": {
+    "Camera": {
+      "VehicleType": "SimpleFlight",
+      "X": -55.0,
+      "Y": 0.0,
+      "Z": -53.0,
+      "IsFpvVehicle": true
+    },
     "Defender0": {
       "VehicleType": "SimpleFlight",
       "X": 18.0,
       "Y": 0.0,
-      "Z": -5.0
+      "Z": -15.0
     },
     "Defender1": {
       "VehicleType": "SimpleFlight",
       "X": -8.999999999999996,
       "Y": 15.588457268119896,
-      "Z": -5.0
+      "Z": -15.0
     },
     "Defender2": {
       "VehicleType": "SimpleFlight",
       "X": -9.000000000000007,
       "Y": -15.588457268119893,
-      "Z": -5.0
+      "Z": -15.0
     },
     "Hostile00": {
       "VehicleType": "SimpleFlight",
