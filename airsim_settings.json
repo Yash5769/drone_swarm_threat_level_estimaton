@@ -18,26 +18,8 @@
       "VehicleType": "SimpleFlight",
       "X": -55.0,
       "Y": 0.0,
-      "Z": -53.0,
+      "Z": -45.0,
       "IsFpvVehicle": true
-    },
-    "Defender0": {
-      "VehicleType": "SimpleFlight",
-      "X": 18.0,
-      "Y": 0.0,
-      "Z": -15.0
-    },
-    "Defender1": {
-      "VehicleType": "SimpleFlight",
-      "X": -8.999999999999996,
-      "Y": 15.588457268119896,
-      "Z": -15.0
-    },
-    "Defender2": {
-      "VehicleType": "SimpleFlight",
-      "X": -9.000000000000007,
-      "Y": -15.588457268119893,
-      "Z": -15.0
     },
     "Hostile00": {
       "VehicleType": "SimpleFlight",

@@ -2,8 +2,8 @@
 airsim_bridge.py — show the drone swarm simulation inside AirSim.
 
 The Python Environment stays in charge of movement and interception.
-AirSim only displays it: vehicle models are teleported to the simulated
-positions, and coloured markers show swarm membership and shots. The view is
+AirSim only displays it: the defences are turrets on the ground (see
+airsim_turrets.py), drone models are teleported to the simulated positions, and coloured markers show swarm membership and shots. The view is
 a fixed third-person camera behind the defence, and every run is saved under
 recordings/ (see airsim_recorder.py).
 
@@ -21,6 +21,7 @@ import time
 import numpy as np
 
 from airsim_recorder import Recorder, project
+from airsim_turrets import GROUND_Z, Turrets
 from environment import (Environment,
                          STRATEGY_CLOSEST, STRATEGY_FASTEST,
                          STRATEGY_THREAT,  STRATEGY_PREDICTED)
@@ -86,10 +87,6 @@ def pick_drone_ids(drones, count):
     return chosen
 
 
-def defender_spawns(env, lift):
-    return {f"Defender{e.id}": to_ned(e.position, lift) for e in env.effectors}
-
-
 def hostile_spawns(count):
     """Start positions in a grid ahead of the defenders; moved on frame one."""
     return {
@@ -111,10 +108,9 @@ def camera_pose(distance, height, lift):
     return position, float(pitch)
 
 
-def build_settings(num_vehicles, lift, camera_position):
+def build_settings(num_vehicles, camera_position):
     env    = Environment(num_effectors=NUM_EFFECTORS)
     spawns = {CAMERA: camera_position}
-    spawns.update(defender_spawns(env, lift))
     spawns.update(hostile_spawns(min(num_vehicles, env.num_drones)))
 
     vehicles = {
@@ -167,7 +163,7 @@ def record_shots(env, shots):
         def wrapped(drone, eff=eff, original=original):
             hit = original(drone)
             if hit:
-                shots.append((eff.position.copy(), drone.position.copy()))
+                shots.append((eff.id, drone.position.copy()))
             return hit
 
         eff.try_intercept = wrapped
@@ -178,26 +174,24 @@ def record_shots(env, shots):
 # ──────────────────────────────────────────────────────────────
 class AirSimView:
     def __init__(self, client, env, lift, model_scale=3.0, marker_size=6.0,
-                 defender_scale=6.0, camera=None):
+                 defence_size=1.0, camera=None):
         import airsim
         self.airsim = airsim
         self.client = client
         self.lift   = lift
         self.marker_size = marker_size
 
-        self.camera_position, self.camera_pitch = camera or camera_pose(55, 38, lift)
+        self.camera_position, self.camera_pitch = camera or camera_pose(55, 45, lift)
 
         names = set(client.listVehicles())
-        required = [CAMERA] + [f"Defender{e.id}" for e in env.effectors]
-        missing  = [n for n in required if n not in names]
-        if missing:
+        # "Defender" vehicles mean the simulator still has the old settings
+        if CAMERA not in names or any(n.startswith("Defender") for n in names):
             raise SystemExit(
-                f"The simulator has no vehicle named {missing[0]}. Start it with "
+                "The simulator is using old settings. Start it with "
                 f"the settings file from --write-settings (restart it if open).")
 
         hostiles = sorted(n for n in names if n.startswith("Hostile"))
         spawns   = {CAMERA: self.camera_position}
-        spawns.update(defender_spawns(env, lift))
         spawns.update(hostile_spawns(len(hostiles)))
         # Ask the simulator where the camera started, so that changing the
         # camera options does not require a restart
@@ -209,14 +203,13 @@ class AirSimView:
         ids = pick_drone_ids(env.drones, len(hostiles))
         self.vehicle_of = dict(zip(ids, hostiles))
 
-        # The stock quadrotor is under a metre wide: enlarge it to be visible.
-        # Defenders are drawn larger than attackers.
-        for group, factor in ((self.vehicle_of.values(), model_scale),
-                              ([f"Defender{e.id}" for e in env.effectors],
-                               defender_scale)):
-            for name in group:
-                client.simSetObjectScale(
-                    name, self.airsim.Vector3r(factor, factor, factor))
+        # The stock quadrotor is under a metre wide: enlarge it to be visible
+        for name in self.vehicle_of.values():
+            client.simSetObjectScale(name, self.airsim.Vector3r(
+                model_scale, model_scale, model_scale))
+
+        self.turrets      = Turrets(client, env.effectors, defence_size)
+        self.defence_size = defence_size
 
     def _vec(self, p):
         return self.airsim.Vector3r(float(p[0]), float(p[1]), float(p[2]))
@@ -227,10 +220,6 @@ class AirSimView:
         pose  = self.airsim.Pose(self._vec(local),
                                  self.airsim.to_quaternion(0.0, 0.0, float(yaw)))
         self.client.simSetVehiclePose(pose, True, vehicle_name=name)
-
-    def place_defenders(self, env):
-        for eff in env.effectors:
-            self.set_pose(f"Defender{eff.id}", to_ned(eff.position, self.lift))
 
     def place_camera(self):
         self.set_pose(CAMERA, self.camera_position)
@@ -254,12 +243,12 @@ class AirSimView:
         items = [("TARGET", to_ned(env.target, self.lift), (60, 60, 255))]
         for eff in env.effectors:
             ready = eff.can_fire()
-            items.append((f"DEFENDER {eff.id + 1} {'READY' if ready else 'RELOAD'}",
-                          to_ned(eff.position, self.lift),
+            items.append((f"DEFENCE {eff.id + 1} {'READY' if ready else 'RELOAD'}",
+                          self.turrets.pivot(eff.id),
                           (80, 255, 80) if ready else (0, 165, 255)))
         result = []
         for text, point, colour in items:
-            pixel = project(point + np.array([0.0, 0.0, -4.0]),
+            pixel = project(point + np.array([0.0, 0.0, -4.0 * self.defence_size]),
                             self.camera_position, self.camera_pitch, width, height)
             if pixel:
                 result.append((text, pixel, colour))
@@ -291,27 +280,38 @@ class AirSimView:
             [self._vec(to_ned(env.target, self.lift))], RED,
             size=self.marker_size * 3, duration=duration)
 
+        targets = [to_ned(positions[d.id], self.lift)
+                   for d in env.drones if d.id in alive]
+        fired = {eff_id: to_ned(point, self.lift) for eff_id, point in shots}
+
         for eff in env.effectors:
-            color = GREEN if eff.can_fire() else ORANGE
+            ready = eff.can_fire()
+            color = GREEN if ready else ORANGE
+            pivot = self.turrets.pivot(eff.id)
+
+            # point at the drone just shot, otherwise at the closest one
+            aim = fired.get(eff.id)
+            if aim is None and targets:
+                aim = min(targets, key=lambda t: np.linalg.norm(t - pivot))
+            if aim is not None:
+                self.turrets.aim(eff.id, aim)
+            self.turrets.show_status(eff.id, ready)
+
+            # range ring just above the ground
             angles = np.linspace(0, 2 * np.pi, 49)
-            ring = [self._vec(to_ned(eff.position + eff.range * np.array(
-                        [np.cos(a), np.sin(a), 0.0]), self.lift)) for a in angles]
-            self.client.simPlotLineStrip(ring, color, thickness=14.0,
+            ring = [self._vec([eff.position[0] + eff.range * np.cos(a),
+                               eff.position[1] + eff.range * np.sin(a),
+                               GROUND_Z - 0.6]) for a in angles]
+            self.client.simPlotLineStrip(ring, color, thickness=18.0,
                                          duration=duration)
-            # a pillar from the ground makes each defender easy to find
-            base = to_ned(eff.position, self.lift)
-            self.client.simPlotLineList(
-                [self._vec([base[0], base[1], 0.0]), self._vec(base)],
-                color, thickness=30.0, duration=duration)
             self.client.simPlotStrings(
-                [f"DEFENDER {eff.id + 1}"],
-                [self._vec(base + np.array([0.0, 0.0, -4.0]))],
+                [f"DEFENCE {eff.id + 1}"],
+                [self._vec(pivot + np.array([0.0, 0.0, -4.0 * self.defence_size]))],
                 scale=1.5, color_rgba=color, duration=duration)
 
-        for start, end in shots:
+        for eff_id, end in fired.items():
             self.client.simPlotLineList(
-                [self._vec(to_ned(start, self.lift)),
-                 self._vec(to_ned(end, self.lift))],
+                [self._vec(self.turrets.muzzle(eff_id, end)), self._vec(end)],
                 YELLOW, thickness=25.0, duration=max(duration, TRACER_TIME))
 
 
@@ -319,7 +319,6 @@ def run_episode(view, env, act, step_time, substeps, recorder=None):
     shots = []
     record_shots(env, shots)
     view.place_camera()
-    view.place_defenders(env)
     frame_time = step_time / substeps
 
     while not env.is_done() and env.time_step < MAX_STEPS:
@@ -371,18 +370,18 @@ def main():
     parser.add_argument("--vehicles", type=int, default=42,
                         help="drones shown as 3D models (with --write-settings); "
                              "the rest are markers only")
-    parser.add_argument("--lift", type=float, default=15.0,
-                        help="metres to raise the scene; use the same value for "
-                             "both commands")
+    parser.add_argument("--lift", type=float, default=0.0,
+                        help="metres to raise the attacking drones and target above "
+                             "their simulated height (display only)")
     parser.add_argument("--model-scale", type=float, default=3.0,
                         help="size multiplier for the drone models")
     parser.add_argument("--marker-size", type=float, default=6.0,
                         help="size of the swarm-colour dots")
-    parser.add_argument("--defender-scale", type=float, default=6.0,
-                        help="size multiplier for the defender models")
+    parser.add_argument("--defence-size", type=float, default=1.0,
+                        help="size multiplier for the ground turrets")
     parser.add_argument("--camera-distance", type=float, default=55.0,
                         help="metres the camera sits behind the target")
-    parser.add_argument("--camera-height", type=float, default=38.0,
+    parser.add_argument("--camera-height", type=float, default=45.0,
                         help="metres the camera sits above the defence")
     parser.add_argument("--episodes", type=int, default=1,
                         help="number of simulations to run in a row")
@@ -405,7 +404,7 @@ def main():
 
     if args.write_settings:
         with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
-            json.dump(build_settings(args.vehicles, args.lift, camera[0]), f, indent=2)
+            json.dump(build_settings(args.vehicles, camera[0]), f, indent=2)
         print(f"Wrote {SETTINGS_PATH}\n\nStart the simulator (PowerShell):\n")
         print(f'& "{SIM_EXE}" -settings="{SETTINGS_PATH}" '
               f'-windowed -ResX=1280 -ResY=720')
@@ -425,7 +424,7 @@ def main():
         env  = Environment(num_effectors=NUM_EFFECTORS, strategy=args.strategy)
         client.simFlushPersistentMarkers()
         view = AirSimView(client, env, args.lift, args.model_scale,
-                          args.marker_size, args.defender_scale, camera)
+                          args.marker_size, args.defence_size, camera)
         print(f"\nSimulation {episode + 1}/{args.episodes} (seed {seed}): "
               f"{len(view.vehicle_of)} of {env.num_drones} drones shown as models.")
 
