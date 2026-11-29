@@ -6,24 +6,67 @@ and computes comprehensive accuracy metrics per swarm type.
 
 Run AFTER train_rl.py has saved ppo_drone_swarm.zip
 """
+import os
 import numpy as np
 from stable_baselines3 import PPO
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 from gym_env import DroneSwarmEnv
 from environment import (Environment,
                          STRATEGY_CLOSEST, STRATEGY_FASTEST,
                          STRATEGY_THREAT,  STRATEGY_PREDICTED)
 
+VECNORM_PATH = "vecnormalize.pkl"
+
+
+def load_vecnorm_stats(path):
+    """
+    Load the running obs mean/variance saved by train_rl.py WITHOUT
+    going through a live VecEnv episode loop. We only need the
+    statistics object (obs_rms) to call .normalize_obs() by hand —
+    not an actual auto-resetting vectorized environment.
+    """
+    dummy = DummyVecEnv([lambda: DroneSwarmEnv()])
+    vecnorm = VecNormalize.load(path, dummy)
+    vecnorm.training    = False
+    vecnorm.norm_reward = False
+    return vecnorm
+
 
 # ──────────────────────────────────────────────────────────────
 # Helpers
 # ──────────────────────────────────────────────────────────────
-def run_rl_episode(model, num_effectors=3):
+def run_rl_episode(model, vecnorm=None, num_effectors=3):
+    """
+    FIX #1 (train/serve skew): the policy was trained on
+    VecNormalize-standardized observations (see train_rl.py). Feeding
+    it raw, unnormalized obs at eval time silently mismatches what it
+    learned on. We fix this WITHOUT wrapping a live VecEnv around the
+    episode loop (see FIX #2) — instead we call vecnorm.normalize_obs()
+    by hand on each raw observation before handing it to the policy.
+
+    FIX #2 (auto-reset corruption): stable-baselines3's VecEnv
+    classes auto-reset the underlying env the instant an episode ends
+    — by the time venv.step() returns with done=True, the wrapped
+    Environment instance has ALREADY been replaced by a fresh,
+    zeroed-out one. Reading env.env for final metrics after that
+    point silently reads episode N+1's starting state (0 damage,
+    0 shots, all drones alive) instead of episode N's result — which
+    is exactly the all-zero / 100%-interception artifact that showed
+    up in the first VecEnv-based version of this function. Driving
+    the raw DroneSwarmEnv ourselves (no VecEnv, no auto-reset) avoids
+    this entirely: we control exactly when the loop stops, and
+    env.env still holds the just-finished episode's real state.
+    """
     env    = DroneSwarmEnv(num_effectors=num_effectors)
     obs, _ = env.reset()
-    done   = False
+    if vecnorm is not None:
+        obs = vecnorm.normalize_obs(obs)
+    done = False
     while not done:
         action, _ = model.predict(obs, deterministic=True)
         obs, _, terminated, truncated, _ = env.step(action)
+        if vecnorm is not None:
+            obs = vecnorm.normalize_obs(obs)
         done = terminated or truncated
     return env.env          # return underlying Environment for metrics
 
@@ -62,7 +105,7 @@ def compute_metrics(env_instance):
 # ──────────────────────────────────────────────────────────────
 def evaluate(model_path="ppo_drone_swarm", episodes=30):
     print("\n" + "=" * 65)
-    print("  RL MODEL ACCURACY EVALUATION")
+    print("RL MODEL ACCURACY EVALUATION")
     print("=" * 65)
 
     # Load model
@@ -73,6 +116,15 @@ def evaluate(model_path="ppo_drone_swarm", episodes=30):
         print(f"  ERROR loading model: {e}")
         print("  Run train_rl.py first to generate ppo_drone_swarm.zip")
         return
+
+    vecnorm = None
+    if os.path.exists(VECNORM_PATH):
+        vecnorm = load_vecnorm_stats(VECNORM_PATH)
+        print(f"  Loaded observation normalization stats: {VECNORM_PATH}")
+    else:
+        print(f"  WARNING: {VECNORM_PATH} not found — evaluating with raw "
+              f"(unnormalized) observations. If this model was trained "
+              f"with VecNormalize, results will be invalid. Re-run train_rl.py.")
 
     strategies = {
         "RL (PPO)"         : None,
@@ -91,7 +143,7 @@ def evaluate(model_path="ppo_drone_swarm", episodes=30):
         print(f"\n  Running {episodes} episodes: {name} ...")
         for ep in range(episodes):
             if strategy is None:
-                env = run_rl_episode(model)
+                env = run_rl_episode(model, vecnorm=vecnorm)
             else:
                 env = run_heuristic_episode(strategy)
 
