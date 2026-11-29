@@ -1,0 +1,287 @@
+{
+  "SettingsVersion": 1.2,
+  "SimMode": "Multirotor",
+  "PhysicsEngineName": "ExternalPhysicsEngine",
+  "ViewMode": "SpringArmChase",
+  "CameraDirector": {
+    "FollowDistance": -3,
+    "X": -45,
+    "Y": 0,
+    "Z": -30,
+    "Pitch": -25,
+    "Roll": 0,
+    "Yaw": 0
+  },
+  "Vehicles": {
+    "Defender0": {
+      "VehicleType": "SimpleFlight",
+      "X": 18.0,
+      "Y": 0.0,
+      "Z": -5.0
+    },
+    "Defender1": {
+      "VehicleType": "SimpleFlight",
+      "X": -8.999999999999996,
+      "Y": 15.588457268119896,
+      "Z": -5.0
+    },
+    "Defender2": {
+      "VehicleType": "SimpleFlight",
+      "X": -9.000000000000007,
+      "Y": -15.588457268119893,
+      "Z": -5.0
+    },
+    "Hostile00": {
+      "VehicleType": "SimpleFlight",
+      "X": 30.0,
+      "Y": -9.0,
+      "Z": -20.0
+    },
+    "Hostile01": {
+      "VehicleType": "SimpleFlight",
+      "X": 30.0,
+      "Y": -6.0,
+      "Z": -20.0
+    },
+    "Hostile02": {
+      "VehicleType": "SimpleFlight",
+      "X": 30.0,
+      "Y": -3.0,
+      "Z": -20.0
+    },
+    "Hostile03": {
+      "VehicleType": "SimpleFlight",
+      "X": 30.0,
+      "Y": 0.0,
+      "Z": -20.0
+    },
+    "Hostile04": {
+      "VehicleType": "SimpleFlight",
+      "X": 30.0,
+      "Y": 3.0,
+      "Z": -20.0
+    },
+    "Hostile05": {
+      "VehicleType": "SimpleFlight",
+      "X": 30.0,
+      "Y": 6.0,
+      "Z": -20.0
+    },
+    "Hostile06": {
+      "VehicleType": "SimpleFlight",
+      "X": 30.0,
+      "Y": 9.0,
+      "Z": -20.0
+    },
+    "Hostile07": {
+      "VehicleType": "SimpleFlight",
+      "X": 33.0,
+      "Y": -9.0,
+      "Z": -20.0
+    },
+    "Hostile08": {
+      "VehicleType": "SimpleFlight",
+      "X": 33.0,
+      "Y": -6.0,
+      "Z": -20.0
+    },
+    "Hostile09": {
+      "VehicleType": "SimpleFlight",
+      "X": 33.0,
+      "Y": -3.0,
+      "Z": -20.0
+    },
+    "Hostile10": {
+      "VehicleType": "SimpleFlight",
+      "X": 33.0,
+      "Y": 0.0,
+      "Z": -20.0
+    },
+    "Hostile11": {
+      "VehicleType": "SimpleFlight",
+      "X": 33.0,
+      "Y": 3.0,
+      "Z": -20.0
+    },
+    "Hostile12": {
+      "VehicleType": "SimpleFlight",
+      "X": 33.0,
+      "Y": 6.0,
+      "Z": -20.0
+    },
+    "Hostile13": {
+      "VehicleType": "SimpleFlight",
+      "X": 33.0,
+      "Y": 9.0,
+      "Z": -20.0
+    },
+    "Hostile14": {
+      "VehicleType": "SimpleFlight",
+      "X": 36.0,
+      "Y": -9.0,
+      "Z": -20.0
+    },
+    "Hostile15": {
+      "VehicleType": "SimpleFlight",
+      "X": 36.0,
+      "Y": -6.0,
+      "Z": -20.0
+    },
+    "Hostile16": {
+      "VehicleType": "SimpleFlight",
+      "X": 36.0,
+      "Y": -3.0,
+      "Z": -20.0
+    },
+    "Hostile17": {
+      "VehicleType": "SimpleFlight",
+      "X": 36.0,
+      "Y": 0.0,
+      "Z": -20.0
+    },
+    "Hostile18": {
+      "VehicleType": "SimpleFlight",
+      "X": 36.0,
+      "Y": 3.0,
+      "Z": -20.0
+    },
+    "Hostile19": {
+      "VehicleType": "SimpleFlight",
+      "X": 36.0,
+      "Y": 6.0,
+      "Z": -20.0
+    },
+    "Hostile20": {
+      "VehicleType": "SimpleFlight",
+      "X": 36.0,
+      "Y": 9.0,
+      "Z": -20.0
+    },
+    "Hostile21": {
+      "VehicleType": "SimpleFlight",
+      "X": 39.0,
+      "Y": -9.0,
+      "Z": -20.0
+    },
+    "Hostile22": {
+      "VehicleType": "SimpleFlight",
+      "X": 39.0,
+      "Y": -6.0,
+      "Z": -20.0
+    },
+    "Hostile23": {
+      "VehicleType": "SimpleFlight",
+      "X": 39.0,
+      "Y": -3.0,
+      "Z": -20.0
+    },
+    "Hostile24": {
+      "VehicleType": "SimpleFlight",
+      "X": 39.0,
+      "Y": 0.0,
+      "Z": -20.0
+    },
+    "Hostile25": {
+      "VehicleType": "SimpleFlight",
+      "X": 39.0,
+      "Y": 3.0,
+      "Z": -20.0
+    },
+    "Hostile26": {
+      "VehicleType": "SimpleFlight",
+      "X": 39.0,
+      "Y": 6.0,
+      "Z": -20.0
+    },
+    "Hostile27": {
+      "VehicleType": "SimpleFlight",
+      "X": 39.0,
+      "Y": 9.0,
+      "Z": -20.0
+    },
+    "Hostile28": {
+      "VehicleType": "SimpleFlight",
+      "X": 42.0,
+      "Y": -9.0,
+      "Z": -20.0
+    },
+    "Hostile29": {
+      "VehicleType": "SimpleFlight",
+      "X": 42.0,
+      "Y": -6.0,
+      "Z": -20.0
+    },
+    "Hostile30": {
+      "VehicleType": "SimpleFlight",
+      "X": 42.0,
+      "Y": -3.0,
+      "Z": -20.0
+    },
+    "Hostile31": {
+      "VehicleType": "SimpleFlight",
+      "X": 42.0,
+      "Y": 0.0,
+      "Z": -20.0
+    },
+    "Hostile32": {
+      "VehicleType": "SimpleFlight",
+      "X": 42.0,
+      "Y": 3.0,
+      "Z": -20.0
+    },
+    "Hostile33": {
+      "VehicleType": "SimpleFlight",
+      "X": 42.0,
+      "Y": 6.0,
+      "Z": -20.0
+    },
+    "Hostile34": {
+      "VehicleType": "SimpleFlight",
+      "X": 42.0,
+      "Y": 9.0,
+      "Z": -20.0
+    },
+    "Hostile35": {
+      "VehicleType": "SimpleFlight",
+      "X": 45.0,
+      "Y": -9.0,
+      "Z": -20.0
+    },
+    "Hostile36": {
+      "VehicleType": "SimpleFlight",
+      "X": 45.0,
+      "Y": -6.0,
+      "Z": -20.0
+    },
+    "Hostile37": {
+      "VehicleType": "SimpleFlight",
+      "X": 45.0,
+      "Y": -3.0,
+      "Z": -20.0
+    },
+    "Hostile38": {
+      "VehicleType": "SimpleFlight",
+      "X": 45.0,
+      "Y": 0.0,
+      "Z": -20.0
+    },
+    "Hostile39": {
+      "VehicleType": "SimpleFlight",
+      "X": 45.0,
+      "Y": 3.0,
+      "Z": -20.0
+    },
+    "Hostile40": {
+      "VehicleType": "SimpleFlight",
+      "X": 45.0,
+      "Y": 6.0,
+      "Z": -20.0
+    },
+    "Hostile41": {
+      "VehicleType": "SimpleFlight",
+      "X": 45.0,
+      "Y": 9.0,
+      "Z": -20.0
+    }
+  }
+}

@@ -71,12 +71,28 @@ class Drone:
 
         self.position += self.velocity
 
+    # ------------------------------------------------------------------
+    # FIX (overshoot bug): a drone whose speed exceeds its remaining
+    # distance to a waypoint used to fly straight through it and out
+    # the other side every step, settling into a permanent 2-cycle
+    # that never satisfies has_reached_target() (never within 1.5
+    # units) and — near the protected target specifically — can sit
+    # just outside every effector's range, becoming simultaneously
+    # un-interceptable and un-breachable. This clamps step speed to
+    # never overshoot the waypoint it's closing on.
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _capped_velocity(direction, dist, speed):
+        if dist <= 1e-6:
+            return np.zeros(3, dtype=float)
+        step_speed = min(speed, dist)
+        return (direction / dist) * step_speed
+
     def _move_direct(self):
-        """Straight line toward target."""
+        """Straight line toward target, never overshooting."""
         direction = self.target - self.position
         dist      = np.linalg.norm(direction)
-        if dist > 1e-6:
-            self.velocity = (direction / dist) * self.speed
+        self.velocity = self._capped_velocity(direction, dist, self.speed)
 
     def _move_flanking(self):
         """
@@ -89,8 +105,7 @@ class Drone:
             waypoint  = self.target + np.array([0, 35 * np.sign(self.position[1] + 1e-6), 5])
             direction = waypoint - self.position
             d         = np.linalg.norm(direction)
-            if d > 1e-6:
-                self.velocity = (direction / d) * self.speed
+            self.velocity = self._capped_velocity(direction, d, self.speed)
         else:
             self._move_direct()
 
@@ -104,8 +119,7 @@ class Drone:
             direction        = self.target - self.position
             direction[2]     = 0                                      # zero out vertical
             d                = np.linalg.norm(direction)
-            if d > 1e-6:
-                self.velocity = (direction / d) * self.speed
+            self.velocity = self._capped_velocity(direction, d, self.speed)
         else:
             # Dive — full 3D straight line
             self._move_direct()
@@ -117,12 +131,14 @@ class Drone:
         direction = self.target - self.position
         dist      = np.linalg.norm(direction)
         if dist < 1e-6:
+            self.velocity = np.zeros(3, dtype=float)
             return
 
-        forward = (direction / dist) * self.speed * 0.8   # 80% speed forward
+        forward_speed = min(self.speed * 0.8, dist)        # don't overshoot
+        forward = (direction / dist) * forward_speed
 
         # Perpendicular axis (rotate forward in XY plane by 90°)
-        perp     = np.array([-forward[1], forward[0], 0])
+        perp     = np.array([-direction[1], direction[0], 0]) / dist
         perp_len = np.linalg.norm(perp)
         if perp_len > 1e-6:
             perp = perp / perp_len
