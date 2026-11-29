@@ -136,25 +136,6 @@ def build_settings(num_vehicles, camera_position):
 # ──────────────────────────────────────────────────────────────
 # Targeting
 # ──────────────────────────────────────────────────────────────
-def load_policy():
-    """Return a function env -> action using the trained PPO model."""
-    from stable_baselines3 import PPO
-    from evaluate_rl import load_vecnorm_stats
-
-    model      = PPO.load(os.path.join(HERE, "ppo_drone_swarm"), device="cpu")
-    stats_path = os.path.join(HERE, "vecnormalize.pkl")
-    if not os.path.exists(stats_path):
-        raise SystemExit("vecnormalize.pkl not found; run train_rl.py first.")
-    vecnorm = load_vecnorm_stats(stats_path)
-
-    def act(env):
-        obs = vecnorm.normalize_obs(env.get_state())
-        action, _ = model.predict(obs, deterministic=True)
-        return int(action)
-
-    return act
-
-
 def record_shots(env, shots):
     """Wrap each effector so successful interceptions can be drawn."""
     for eff in env.effectors:
@@ -326,7 +307,7 @@ def run_episode(view, env, act, step_time, substeps, recorder=None):
         alive  = {d.id for d in env.drones if d.alive}
 
         shots.clear()
-        env.step(rl_action=act(env) if act else None)
+        env.step(chooser=act)
         info = env.get_info()
 
         # Blend between the previous and new positions for smooth motion
@@ -411,6 +392,8 @@ def main():
         return
 
     import airsim
+    if args.policy == "rl":
+        from evaluate_rl import load_policy
     act = load_policy() if args.policy == "rl" else None
 
     client = airsim.MultirotorClient(ip=args.ip, port=args.port)

@@ -140,8 +140,12 @@ class Environment:
 
     # ------------------------------------------------------------------
     # Step
+    #
+    # A time step has two phases: advance() moves the drones, then each
+    # ready effector fires once. They are separate so that an RL agent
+    # can look at the state in between and choose each shot.
     # ------------------------------------------------------------------
-    def step(self, rl_action=None):
+    def advance(self):
         self.time_step += 1
 
         for drone in self.drones:
@@ -151,28 +155,45 @@ class Environment:
                     self.damage += 1
                     drone.destroy()
 
-        alive = [d for d in self.drones if d.alive]
-        if not alive:
-            return
-
         for eff in self.effectors:
             eff.update()
+
+    def targets_in_range(self, effector):
+        return [d for d in self.drones if d.alive and effector.in_range(d)]
+
+    def fire(self, effector, drone):
+        self.total_shots += 1
+        hit = effector.try_intercept(drone)
+        if hit:
+            self.hits += 1
+        return hit
+
+    def step(self, chooser=None):
+        """
+        Run one full time step.
+
+        chooser : optional function (env, effector) -> drone, asked once
+                  for every effector that can fire. It must return one of
+                  targets_in_range(effector). Without it, the rule-based
+                  strategy chooses.
+        """
+        self.advance()
+
+        for eff in self.effectors:
             if not eff.can_fire():
                 continue
-
-            if rl_action is not None:
-                target_drone = self._resolve_rl_action(rl_action, eff, alive)
-            else:
-                target_drone = self._select_target(alive, eff)
-
-            if target_drone is None:
+            candidates = self.targets_in_range(eff)
+            if not candidates:
                 continue
 
-            self.total_shots += 1
-            hit = eff.try_intercept(target_drone)
-            if hit:
-                self.hits += 1
-                alive.remove(target_drone)
+            if chooser is None:
+                drone = self._select_target(candidates, eff)
+            else:
+                drone = chooser(self, eff)
+                if drone not in candidates:
+                    raise ValueError(f"{drone} is not a valid target for {eff}")
+
+            self.fire(eff, drone)
 
     # ------------------------------------------------------------------
     # Targeting
@@ -196,13 +217,6 @@ class Environment:
 
         else:  # STRATEGY_THREAT
             return min(candidates, key=lambda d: compute_threat_score(d, self.target))
-
-    def _resolve_rl_action(self, action_idx, effector, alive_drones):
-        if action_idx < len(self.drones):
-            chosen = self.drones[action_idx]
-            if chosen.alive and effector.in_range(chosen):
-                return chosen
-        return self._select_target(alive_drones, effector)
 
     # ------------------------------------------------------------------
     # State — 9 floats per drone + 5 per effector
